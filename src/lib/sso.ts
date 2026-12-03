@@ -4,8 +4,10 @@
  * (implementado em sso-repo.ts), o que deixa as regras testáveis.
  *
  * O que o passe prova é "estou no painel da loja X". Ele NÃO prova a posse de
- * um e-mail — por isso digitar o e-mail de uma conta existente não basta para
- * entrar nela.
+ * um e-mail digitado — por isso digitar o e-mail de uma conta existente não
+ * basta para entrar nela. Já o e-mail que vem DENTRO do passe é o do cadastro
+ * da loja na Rede (CRM), mantido pelo suporte, e por ele a conta é ligada
+ * direto.
  */
 export interface RepoSso {
   masterAtivo(cnpj: string): Promise<string | null>;
@@ -39,11 +41,39 @@ export type ResultadoPrimeiroAcesso =
   | { tipo: "pedir_senha" }
   | { tipo: "erro"; mensagem: string };
 
+/**
+ * Chegada pelo painel. Loja sem responsável e com nome e e-mail no cadastro da
+ * Rede ganha o acesso na hora; faltando algo, vai para o formulário.
+ */
+export async function entrarPelaLoja(
+  repo: RepoSso,
+  passe: { cnpj: string; nome?: string; email?: string },
+): Promise<Entrada> {
+  const entrada = await decidirEntrada(repo, passe.cnpj);
+  if (entrada.tipo !== "primeiro_acesso" || !passe.nome || !passe.email) return entrada;
+
+  const resultado = await concluirPrimeiroAcesso(repo, {
+    cnpj: passe.cnpj,
+    nome: passe.nome,
+    email: passe.email,
+    emailDoCadastro: true,
+  });
+  // e-mail que não pode ser usado (conta da equipe da Rede): a pessoa informa outro
+  return resultado.tipo === "erro" || resultado.tipo === "pedir_senha" ? { tipo: "primeiro_acesso" } : resultado;
+}
+
 export async function concluirPrimeiroAcesso(
   repo: RepoSso,
-  dados: { cnpj: string; nome: string; email: string; senha?: string },
+  dados: {
+    cnpj: string;
+    nome: string;
+    email: string;
+    senha?: string;
+    /** Só para o e-mail que veio assinado no passe; nunca para o digitado. */
+    emailDoCadastro?: boolean;
+  },
 ): Promise<ResultadoPrimeiroAcesso> {
-  const { cnpj, nome, email, senha } = dados;
+  const { cnpj, nome, email, senha, emailDoCadastro } = dados;
 
   // outra aba/pessoa pode ter concluído antes: segue com o responsável que já existe
   if (await repo.masterAtivo(cnpj)) return decidirEntrada(repo, cnpj);
@@ -53,7 +83,7 @@ export async function concluirPrimeiroAcesso(
     if (await repo.contaDaRede(existente)) {
       return { tipo: "erro", mensagem: "Esse e-mail não pode ser usado como responsável de loja. Informe outro." };
     }
-    if (!(await repo.jaFoiMaster(existente, cnpj))) {
+    if (!emailDoCadastro && !(await repo.jaFoiMaster(existente, cnpj))) {
       if (!senha) return { tipo: "pedir_senha" };
       if (!(await repo.senhaConfere(email, senha))) {
         return { tipo: "erro", mensagem: "Senha incorreta para esse e-mail." };

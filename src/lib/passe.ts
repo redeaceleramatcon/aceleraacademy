@@ -12,6 +12,9 @@ export interface DadosPasse {
   loja: string;
   exp: number;
   jti: string;
+  /** Responsável no cadastro da Rede (CRM). Vêm os dois ou nenhum. */
+  nome?: string;
+  email?: string;
 }
 
 export interface PrimeiroAcesso {
@@ -42,7 +45,15 @@ function abrir(valor: string, finalidade: string, segredo: string, agoraSeg: num
 export function conferirPasse(passe: string, segredo: string, agoraSeg = Math.floor(Date.now() / 1000)): DadosPasse | null {
   const d = abrir(passe, "passe", segredo, agoraSeg);
   if (!d || typeof d.jti !== "string" || !d.jti) return null;
-  return { cnpj: d.cnpj as string, loja: String(d.loja ?? ""), exp: d.exp as number, jti: d.jti };
+  const nome = typeof d.nome === "string" ? d.nome.trim() : "";
+  const email = typeof d.email === "string" ? d.email.trim().toLowerCase() : "";
+  return {
+    cnpj: d.cnpj as string,
+    loja: String(d.loja ?? ""),
+    exp: d.exp as number,
+    jti: d.jti,
+    ...(nome && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? { nome, email } : {}),
+  };
 }
 
 /** Guarda, num cookie assinado, qual loja está fazendo o primeiro acesso. */

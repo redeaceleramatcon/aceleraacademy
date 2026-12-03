@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { assinarPrimeiroAcesso, conferirPasse, conferirPrimeiroAcesso } from "../src/lib/passe.ts";
-import { concluirPrimeiroAcesso, decidirEntrada } from "../src/lib/sso.ts";
+import { concluirPrimeiroAcesso, decidirEntrada, entrarPelaLoja } from "../src/lib/sso.ts";
 
 const SEGREDO = "s".repeat(40);
 const CNPJ = "11222333000181";
@@ -96,4 +96,37 @@ test("se a loja ganhou um responsável no meio do caminho, não cria outro", asy
   const res = await concluirPrimeiroAcesso(r, { cnpj: CNPJ, nome: "X", email: "outro@loja.com" });
   assert.deepEqual(res, { tipo: "sessao", email: "dono@loja.com" });
   assert.deepEqual(r.feito, { criadas: [], masters: [] });
+});
+
+test("com nome e e-mail do cadastro, cria o acesso sem formulário", async () => {
+  const r = repo();
+  const res = await entrarPelaLoja(r, { cnpj: CNPJ, nome: "Ana", email: "ana@loja.com" });
+  assert.deepEqual(res, { tipo: "sessao", email: "ana@loja.com" });
+  assert.deepEqual(r.feito, { criadas: ["ana@loja.com"], masters: ["novo"] });
+});
+
+test("conta que já existe com o e-mail do cadastro é ligada sem senha", async () => {
+  const r = repo({ contas: CONTAS });
+  const res = await entrarPelaLoja(r, { cnpj: CNPJ, nome: "Dono", email: "dono@loja.com" });
+  assert.equal(res.tipo, "sessao");
+  assert.deepEqual(r.feito, { criadas: [], masters: ["u1"] });
+});
+
+test("e-mail do cadastro que é da equipe da Rede não é usado: vai para o formulário", async () => {
+  const r = repo({ contas: CONTAS, rede: ["adm"] });
+  const res = await entrarPelaLoja(r, { cnpj: CNPJ, nome: "X", email: "admin@rede.com" });
+  assert.deepEqual(res, { tipo: "primeiro_acesso" });
+  assert.deepEqual(r.feito.masters, []);
+});
+
+test("sem e-mail no cadastro, vai para o formulário", async () => {
+  const r = repo();
+  assert.deepEqual(await entrarPelaLoja(r, { cnpj: CNPJ }), { tipo: "primeiro_acesso" });
+  assert.deepEqual(r.feito.criadas, []);
+});
+
+test("o passe só leva o contato quando o e-mail é válido", () => {
+  const base = { cnpj: CNPJ, loja: "L", exp: 2000, jti: "1" };
+  assert.equal(conferirPasse(passeDoMonitor({ ...base, nome: "Ana", email: "Ana@Loja.com" }), SEGREDO, 1000).email, "ana@loja.com");
+  assert.equal(conferirPasse(passeDoMonitor({ ...base, nome: "Ana", email: "ruim" }), SEGREDO, 1000).email, undefined);
 });

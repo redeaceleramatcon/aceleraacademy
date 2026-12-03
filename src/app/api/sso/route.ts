@@ -1,14 +1,15 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { assinarPrimeiroAcesso, conferirPasse } from "@/lib/passe";
-import { decidirEntrada } from "@/lib/sso";
+import { entrarPelaLoja } from "@/lib/sso";
 import { abrirSessao, repoSso, usarPasse } from "@/lib/sso-repo";
 import { COOKIE_PRIMEIRO_ACESSO, VALIDADE_PRIMEIRO_ACESSO_SEG } from "@/app/entrar-loja/cookie";
 
 /**
  * Entrada da loja pelo painel do lojista. O Monitor envia, por formulário, um
  * passe assinado de uso único; aqui ele é conferido e vira uma sessão do
- * responsável da loja (ou o primeiro acesso, se a loja ainda não tem um).
+ * responsável da loja. Loja sem responsável tem o acesso criado com os dados do
+ * cadastro; se faltarem, abre o formulário de primeiro acesso.
  */
 export async function POST(request: Request) {
   // 303: o navegador segue com GET, sem reenviar o passe
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     const passe = conferirPasse(String(formulario.get("passe") ?? ""), segredo);
     if (!passe || !(await usarPasse(passe.jti))) return ir("/entrar-loja?erro=expirado");
 
-    const entrada = await decidirEntrada(repoSso(), passe.cnpj);
+    const entrada = await entrarPelaLoja(repoSso(), passe);
     const jar = await cookies();
 
     if (entrada.tipo === "sessao") {
