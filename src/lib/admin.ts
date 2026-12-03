@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/service";
+import { listarTodasAsContas } from "@/lib/supabase/contas";
 
 export interface UsuarioDaRede {
   userId: string;
@@ -19,15 +20,15 @@ async function enriquecerComPerfil(
   service: ReturnType<typeof createServiceClient>,
   ids: string[],
 ): Promise<{ nomePorId: Map<string, string | null>; emailPorId: Map<string, string> }> {
-  const [{ data: profiles }, { data: usersPage, error: usersError }] = await Promise.all([
+  const [{ data: profiles }, { users, error: usersError }] = await Promise.all([
     service.from("profiles").select("id, full_name").in("id", ids),
-    service.auth.admin.listUsers({ perPage: 200 }),
+    listarTodasAsContas(service),
   ]);
   if (usersError) console.error("Falha ao buscar e-mails:", usersError.message);
 
   return {
     nomePorId: new Map((profiles ?? []).map((p) => [p.id, p.full_name])),
-    emailPorId: new Map((usersPage?.users ?? []).map((u) => [u.id, u.email ?? ""])),
+    emailPorId: new Map(users.map((u) => [u.id, u.email ?? ""])),
   };
 }
 
