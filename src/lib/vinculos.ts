@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { verificarCnpjNoAdm } from "@/lib/adm";
+import { listarTodasAsContas } from "@/lib/supabase/contas";
 
 /**
  * Pra onde o link do e-mail de convite manda a pessoa depois que o Supabase
@@ -116,14 +117,14 @@ export async function listarEquipe(lojaCnpj: string): Promise<MembroEquipe[]> {
 
   const ids = vinculos.map((v) => v.user_id);
 
-  const [{ data: profiles }, { data: usersPage, error: usersError }] = await Promise.all([
+  const [{ data: profiles }, { users, error: usersError }] = await Promise.all([
     supabase.from("profiles").select("id, full_name").in("id", ids),
-    supabase.auth.admin.listUsers({ perPage: 200 }),
+    listarTodasAsContas(supabase),
   ]);
   if (usersError) console.error("Falha ao buscar e-mails da equipe:", usersError.message);
 
   const nomePorId = new Map((profiles ?? []).map((p) => [p.id, p.full_name]));
-  const emailPorId = new Map((usersPage?.users ?? []).map((u) => [u.id, u.email ?? ""]));
+  const emailPorId = new Map(users.map((u) => [u.id, u.email ?? ""]));
 
   return vinculos.map((v) => ({
     vinculoId: v.id,
@@ -166,9 +167,9 @@ export async function convidarFuncionario(
     }
 
     novoConvite = false;
-    const { data: usersPage, error: listError } = await supabase.auth.admin.listUsers({ perPage: 200 });
+    const { users, error: listError } = await listarTodasAsContas(supabase);
     if (listError) throw listError;
-    const existente = usersPage.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+    const existente = users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
     if (!existente) throw new Error("Não encontramos a conta existente desse e-mail. Tente novamente.");
     userId = existente.id;
   } else {
@@ -309,9 +310,9 @@ export async function convidarInterno(
     }
 
     novoConvite = false;
-    const { data: usersPage, error: listError } = await supabase.auth.admin.listUsers({ perPage: 200 });
+    const { users, error: listError } = await listarTodasAsContas(supabase);
     if (listError) throw listError;
-    const existente = usersPage.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+    const existente = users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
     if (!existente) throw new Error("Não encontramos a conta existente desse e-mail. Tente novamente.");
     userId = existente.id;
   } else {
