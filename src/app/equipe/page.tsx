@@ -6,6 +6,7 @@ import { Container } from "@/components/ui/Container";
 import { Reveal } from "@/components/motion/Reveal";
 import { getSessionProfile } from "@/lib/auth";
 import { listarEquipe } from "@/lib/vinculos";
+import { CNPJ_DEMONSTRACAO } from "@/lib/sso";
 import { ConvidarForm } from "./ConvidarForm";
 import { RemoverButton } from "./RemoverButton";
 
@@ -44,7 +45,7 @@ export default async function EquipePage() {
           {equipesPorLoja.map(({ cnpj, membros }) => (
             <Reveal key={cnpj} className="mt-8 rounded-2xl border border-white/10 bg-surface p-6">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-subtle">
-                CNPJ {cnpj}
+                {cnpj === CNPJ_DEMONSTRACAO ? "Loja de demonstração" : `CNPJ ${cnpj}`}
               </p>
 
               <ConvidarForm lojaCnpj={cnpj} />

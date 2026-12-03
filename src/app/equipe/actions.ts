@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/lib/auth";
 import { apenasDigitos } from "@/lib/adm";
+import { CNPJ_DEMONSTRACAO } from "@/lib/sso";
 import {
   buscarLojaDoVinculo,
   convidarFuncionario,
@@ -25,6 +26,11 @@ export async function convidar(_prev: ConvidarState, formData: FormData): Promis
 
   if (!email || lojaCnpj.length !== 14) {
     return { error: "Preencha ao menos o e-mail." };
+  }
+
+  // a demonstração mostra a tela, mas não cria acesso nem envia e-mail a ninguém
+  if (lojaCnpj === CNPJ_DEMONSTRACAO) {
+    return { error: "Esta é a conta de demonstração: o convite não é enviado. Na loja real, a pessoa recebe um e-mail para criar a senha." };
   }
 
   const autorizado = await ehMasterAtivo(user.id, lojaCnpj);

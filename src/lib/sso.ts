@@ -9,6 +9,12 @@
  * da loja na Rede (CRM), mantido pelo suporte, e por ele a conta é ligada
  * direto.
  */
+/**
+ * CNPJ reservado da conta de demonstração (o admin do painel abre no "ver como",
+ * para ver a Academy como o lojista). Mesmo valor do Monitor.
+ */
+export const CNPJ_DEMONSTRACAO = "00000000000000";
+
 export interface RepoSso {
   masterAtivo(cnpj: string): Promise<string | null>;
   /** Admin, editor ou interno da Rede: nunca abre sessão a partir de uma loja. */
