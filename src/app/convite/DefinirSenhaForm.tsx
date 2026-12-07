@@ -21,7 +21,27 @@ const labelClass = "mb-1.5 block text-xs uppercase tracking-wide text-subtle";
  * dele e redireciona pra cá com a sessão pronta em `#access_token=...` — o
  * fragmento nunca chega ao servidor, então isso só dá pra ler no navegador.
  */
-export function DefinirSenhaForm() {
+type Modo = "convite" | "recuperacao";
+
+const TEXTOS: Record<Modo, { expirado: string; invalido: string; verificando: string; botao: string; sucesso: string }> = {
+  convite: {
+    expirado: "Esse link expirou ou já foi usado. Peça um novo convite a quem te chamou pra Academy.",
+    invalido: "Link inválido ou incompleto. Peça um novo convite a quem te chamou pra Academy.",
+    verificando: "Confirmando seu convite...",
+    botao: "Entrar na Academy",
+    sucesso: "Senha definida! Entrando na Academy...",
+  },
+  recuperacao: {
+    expirado: "Esse link expirou ou já foi usado (ele vale uma vez só). Peça um novo em \"Esqueci minha senha\".",
+    invalido: "Link inválido ou incompleto. Peça um novo em \"Esqueci minha senha\".",
+    verificando: "Conferindo seu link...",
+    botao: "Salvar nova senha",
+    sucesso: "Senha nova salva! Entrando na Academy...",
+  },
+};
+
+export function DefinirSenhaForm({ modo = "convite" }: { modo?: Modo }) {
+  const t = TEXTOS[modo];
   const router = useRouter();
   const [estado, setEstado] = useState<Estado>("verificando");
   const [erro, setErro] = useState("");
@@ -36,7 +56,7 @@ export function DefinirSenhaForm() {
 
       const descricaoErro = params.get("error_description");
       if (descricaoErro) {
-        setErro("Esse link expirou ou já foi usado. Peça um novo convite a quem te chamou pra Academy.");
+        setErro(t.expirado);
         setEstado("erro");
         return;
       }
@@ -44,7 +64,7 @@ export function DefinirSenhaForm() {
       const accessToken = params.get("access_token");
       const refreshToken = params.get("refresh_token");
       if (!accessToken || !refreshToken) {
-        setErro("Link inválido ou incompleto. Peça um novo convite a quem te chamou pra Academy.");
+        setErro(t.invalido);
         setEstado("erro");
         return;
       }
@@ -52,7 +72,7 @@ export function DefinirSenhaForm() {
       const supabase = createClient();
       supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).then(({ error }) => {
         if (error) {
-          setErro("Esse link expirou ou já foi usado. Peça um novo convite.");
+          setErro(t.expirado);
           setEstado("erro");
           return;
         }
@@ -61,7 +81,7 @@ export function DefinirSenhaForm() {
         setEstado("pronto");
       });
     })();
-  }, []);
+  }, [t]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -92,7 +112,7 @@ export function DefinirSenhaForm() {
   if (estado === "verificando") {
     return (
       <p className="mt-6 flex items-center gap-3 text-sm text-muted">
-        <Spinner className="border-white/20 border-t-brand-orange" /> Confirmando seu convite...
+        <Spinner className="border-white/20 border-t-brand-orange" /> {t.verificando}
       </p>
     );
   }
@@ -101,8 +121,11 @@ export function DefinirSenhaForm() {
     return (
       <div className="mt-6">
         <p className="text-sm text-brand-orange-light">{erro}</p>
-        <Link href="/login" className="mt-4 inline-block text-xs font-semibold text-brand-blue-light hover:underline">
-          Ir para o login →
+        <Link
+          href={modo === "recuperacao" ? "/esqueci-senha" : "/login"}
+          className="mt-4 inline-block text-xs font-semibold text-brand-blue-light hover:underline"
+        >
+          {modo === "recuperacao" ? "Pedir um link novo →" : "Ir para o login →"}
         </Link>
       </div>
     );
@@ -112,7 +135,7 @@ export function DefinirSenhaForm() {
     return (
       <div className="mt-6 flex flex-col items-center gap-3 text-center">
         <SuccessCheck />
-        <p className="text-sm text-brand-blue-light">Senha definida! Entrando na Academy...</p>
+        <p className="text-sm text-brand-blue-light">{t.sucesso}</p>
       </div>
     );
   }
@@ -161,7 +184,7 @@ export function DefinirSenhaForm() {
             <Spinner /> Salvando...
           </span>
         ) : (
-          "Entrar na Academy"
+          t.botao
         )}
       </button>
 

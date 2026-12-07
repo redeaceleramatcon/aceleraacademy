@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, type LoginState } from "./actions";
 import { FormFeedback } from "@/components/motion/FormFeedback";
@@ -46,6 +47,11 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
           placeholder="••••••••"
           className={inputClass}
         />
+        <div className="mt-2 text-right">
+          <Link href="/esqueci-senha" className="text-xs font-semibold text-brand-blue-light hover:underline">
+            Esqueci minha senha
+          </Link>
+        </div>
       </div>
 
       <FormFeedback error={state.error} />
