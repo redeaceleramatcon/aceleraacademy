@@ -25,7 +25,7 @@ type Modo = "convite" | "recuperacao";
 
 const TEXTOS: Record<Modo, { expirado: string; invalido: string; verificando: string; botao: string; sucesso: string }> = {
   convite: {
-    expirado: "Esse link expirou ou já foi usado. Peça um novo convite a quem te chamou pra Academy.",
+    expirado: "Esse link expirou ou já foi usado (cada link vale uma vez só). Se era para trocar a senha, peça outro em \"Esqueci minha senha\"; se era um convite, peça um novo a quem te chamou.",
     invalido: "Link inválido ou incompleto. Peça um novo convite a quem te chamou pra Academy.",
     verificando: "Confirmando seu convite...",
     botao: "Entrar na Academy",
@@ -126,12 +126,16 @@ export function DefinirSenhaForm({ modo: modoInicial = "convite" }: { modo?: Mod
     return (
       <div className="mt-6">
         <p className="text-sm text-brand-orange-light">{erro}</p>
-        <Link
-          href={modo === "recuperacao" ? "/esqueci-senha" : "/login"}
-          className="mt-4 inline-block text-xs font-semibold text-brand-blue-light hover:underline"
-        >
-          {modo === "recuperacao" ? "Pedir um link novo →" : "Ir para o login →"}
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-4">
+          <Link href="/esqueci-senha" className="text-xs font-semibold text-brand-blue-light hover:underline">
+            Pedir um link novo de senha →
+          </Link>
+          {modo === "convite" && (
+            <Link href="/login" className="text-xs font-semibold text-brand-blue-light hover:underline">
+              Ir para o login →
+            </Link>
+          )}
+        </div>
       </div>
     );
   }
