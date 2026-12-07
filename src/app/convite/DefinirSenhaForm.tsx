@@ -9,7 +9,7 @@ import { PasswordStrength } from "@/components/motion/PasswordStrength";
 import { SuccessCheck } from "@/components/motion/SuccessCheck";
 import { Spinner } from "@/components/ui/Spinner";
 
-type Estado = "verificando" | "pronto" | "salvando" | "sucesso" | "erro";
+type Estado = "verificando" | "aguardando_clique" | "confirmando" | "pronto" | "salvando" | "sucesso" | "erro";
 
 const inputClass =
   "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-white/35 transition-colors focus:border-brand-blue-light/60 focus:outline-none";
@@ -54,6 +54,16 @@ export function DefinirSenhaForm({ modo: modoInicial = "convite" }: { modo?: Mod
   useEffect(() => {
     (async () => {
       await Promise.resolve(); // o estado só muda depois de um tick: não dentro do corpo do efeito
+      // Link "à prova de prévia" (?token_hash=...): o WhatsApp e outros apps abrem o link sozinhos para
+      // montar a prévia e gastariam o link de uso único. Aqui nada é gasto até a pessoa apertar "Continuar".
+      const busca = new URLSearchParams(window.location.search);
+      const tokenHash = busca.get("token_hash");
+      if (tokenHash) {
+        if (busca.get("type") === "recovery") setModo("recuperacao");
+        setEstado("aguardando_clique");
+        return;
+      }
+
       const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
       const params = new URLSearchParams(hash);
       const textos = params.get("type") === "recovery" ? TEXTOS.recuperacao : TEXTOS[modoInicial];
@@ -88,6 +98,23 @@ export function DefinirSenhaForm({ modo: modoInicial = "convite" }: { modo?: Mod
     })();
   }, [modoInicial]);
 
+  async function confirmarLink() {
+    const busca = new URLSearchParams(window.location.search);
+    const tokenHash = busca.get("token_hash");
+    const tipo = busca.get("type") === "invite" ? "invite" : "recovery";
+    if (!tokenHash) return;
+    setEstado("confirmando");
+    const supabase = createClient();
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: tipo });
+    if (error) {
+      setErro(t.expirado);
+      setEstado("erro");
+      return;
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+    setEstado("pronto");
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setErro("");
@@ -112,6 +139,28 @@ export function DefinirSenhaForm({ modo: modoInicial = "convite" }: { modo?: Mod
 
     setEstado("sucesso");
     setTimeout(() => router.push("/minha-area"), 1200);
+  }
+
+  if (estado === "aguardando_clique" || estado === "confirmando") {
+    return (
+      <div className="mt-6 flex flex-col gap-3">
+        <p className="text-sm text-muted">Clique em continuar para criar a sua senha.</p>
+        <button
+          type="button"
+          onClick={confirmarLink}
+          disabled={estado === "confirmando"}
+          className="rounded-lg bg-brand-orange px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-orange-light disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {estado === "confirmando" ? (
+            <span className="flex items-center justify-center gap-2">
+              <Spinner /> Conferindo...
+            </span>
+          ) : (
+            "Continuar"
+          )}
+        </button>
+      </div>
+    );
   }
 
   if (estado === "verificando") {
