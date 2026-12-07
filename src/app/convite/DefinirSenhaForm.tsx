@@ -40,7 +40,10 @@ const TEXTOS: Record<Modo, { expirado: string; invalido: string; verificando: st
   },
 };
 
-export function DefinirSenhaForm({ modo = "convite" }: { modo?: Modo }) {
+export function DefinirSenhaForm({ modo: modoInicial = "convite" }: { modo?: Modo }) {
+  // O Supabase pode mandar o link de "esqueci minha senha" para /convite (endereço padrão do projeto):
+  // o próprio link diz "type=recovery", e aí a tela fala de senha nova, não de convite.
+  const [modo, setModo] = useState<Modo>(modoInicial);
   const t = TEXTOS[modo];
   const router = useRouter();
   const [estado, setEstado] = useState<Estado>("verificando");
@@ -53,10 +56,12 @@ export function DefinirSenhaForm({ modo = "convite" }: { modo?: Modo }) {
       await Promise.resolve(); // o estado só muda depois de um tick: não dentro do corpo do efeito
       const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
       const params = new URLSearchParams(hash);
+      const textos = params.get("type") === "recovery" ? TEXTOS.recuperacao : TEXTOS[modoInicial];
+      if (params.get("type") === "recovery") setModo("recuperacao");
 
       const descricaoErro = params.get("error_description");
       if (descricaoErro) {
-        setErro(t.expirado);
+        setErro(textos.expirado);
         setEstado("erro");
         return;
       }
@@ -64,7 +69,7 @@ export function DefinirSenhaForm({ modo = "convite" }: { modo?: Modo }) {
       const accessToken = params.get("access_token");
       const refreshToken = params.get("refresh_token");
       if (!accessToken || !refreshToken) {
-        setErro(t.invalido);
+        setErro(textos.invalido);
         setEstado("erro");
         return;
       }
@@ -72,7 +77,7 @@ export function DefinirSenhaForm({ modo = "convite" }: { modo?: Modo }) {
       const supabase = createClient();
       supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).then(({ error }) => {
         if (error) {
-          setErro(t.expirado);
+          setErro(textos.expirado);
           setEstado("erro");
           return;
         }
@@ -81,7 +86,7 @@ export function DefinirSenhaForm({ modo = "convite" }: { modo?: Modo }) {
         setEstado("pronto");
       });
     })();
-  }, [t]);
+  }, [modoInicial]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
